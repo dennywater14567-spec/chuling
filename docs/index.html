@@ -47,30 +47,35 @@ small{display:block;text-align:center;color:#777;margin:14px 0}
 <div id="msg"></div>
 </div>
 <div class="card"><label>🏆 成員牆（<span id="count">0</span> 人）</label><div id="wall"></div></div>
-<small>成員名單只存在這台裝置的瀏覽器裡，不會傳到任何地方。</small>
+<small>成員牆是大家共用的，只顯示暱稱、強科和數學爛度，不收真實姓名。</small>
 </div>
 <script>
-var subject='',KEY='chuling_members_v1';
+var subject='',API='https://ensrvkbsstteilwztzoz.supabase.co/functions/v1/chuling',members=[];
 var badTexts={1:'1 分爛：偶爾算錯',2:'2 分爛：應用題看不懂',3:'3 分爛：分數有點怕',4:'4 分爛：乘法表會卡',5:'5 分爛：看到 X 就想逃',6:'6 分爛：作業寫到哭',7:'7 分爛：考試靠猜',8:'8 分爛：看到分數就頭暈',9:'9 分爛：1+1 都要想一下',10:'10 分爛：數學？那是什麼？能吃嗎？'};
 document.querySelectorAll('#subs button').forEach(function(b){b.onclick=function(){
 document.querySelectorAll('#subs button').forEach(function(x){x.classList.remove('on')});
 b.classList.add('on');subject=b.dataset.s;}});
 document.getElementById('bad').oninput=function(){document.getElementById('badLabel').textContent=badTexts[this.value];};
-function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
-function render(){var m=load();document.getElementById('count').textContent=m.length;
+function render(){var m=members;document.getElementById('count').textContent=m.length;
 var w=document.getElementById('wall');
 if(!m.length){w.innerHTML='<div class="empty">還沒有成員，你是第一個！</div>';return;}
 w.innerHTML=m.map(function(x){return '<div class="member"><span><b>'+esc(x.nick)+'</b> <span class="tag">'+esc(x.subject)+'強</span></span><span>數學爛度 '+x.bad+'/10</span></div>'}).join('');}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function join(){var nick=document.getElementById('nick').value.trim();
+async function refresh(){try{var r=await fetch(API+'/list');var d=await r.json();
+if(d.ok){members=d.members||[];render();}}catch(e){
+document.getElementById('wall').innerHTML='<div class="empty">成員牆連不上，檢查網路再重新整理</div>';}}
+async function join(){var nick=document.getElementById('nick').value.trim();
 var msg=document.getElementById('msg');
 if(!nick){msg.textContent='先想一個暱稱喔！（不要用真名）';return;}
 if(!subject){msg.textContent='選一個你最強的科目！';return;}
-var m=load();
-if(m.some(function(x){return x.nick===nick})){msg.textContent='這個暱稱有人用了，換一個吧！';return;}
-m.unshift({nick:nick,subject:subject,bad:+document.getElementById('bad').value});
-localStorage.setItem(KEY,JSON.stringify(m));render();
-msg.textContent='🎉 歡迎 '+nick+' 加入除零組織！你是第 '+m.length+' 位成員！';
-document.getElementById('nick').value='';}
-render();
+msg.textContent='入會中…';
+try{var r=await fetch(API+'/join',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({nick:nick,subject:subject,bad:+document.getElementById('bad').value})});
+var d=await r.json();
+if(d.members){members=d.members;render();}
+if(!d.ok){msg.textContent=d.error||'加入失敗，稍後再試';return;}
+msg.textContent='🎉 歡迎 '+nick+' 加入除零組織！你是第 '+d.count+' 位成員！';
+document.getElementById('nick').value='';
+}catch(e){msg.textContent='連不上後端，檢查網路再試';}}
+refresh();
 </script></body></html>
